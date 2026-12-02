@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  ITEMS, exportText, getRegen, getUsed, granted, importText, newId, regenSet, regenView, remaining, rollWeek,
+  ITEMS, exportText, getRegen, getUsed, importText, newId, regenSet, regenView, remaining, rollWeek,
   setRegen, setUsed, type ItemDef, type State,
 } from "./lib/model";
 
@@ -196,7 +196,7 @@ function Stepper({ s, cId, def, now, onChange }: { s: State; cId: string; def: I
         −
       </button>
       <b>
-        {left}/{granted(def, now)}
+        {def.cap! - used}/{def.cap}
       </b>
       <button className="mini" onClick={() => onChange(setUsed(s, cId, def.id, used - 1))} disabled={used === 0}>
         ＋

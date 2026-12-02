@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  clock, duration, getRegen, getUsed, granted, nextDailyReset, regenLevel, regenSpend, regenView, remaining,
+  clock, duration, getRegen, getUsed, nextDailyReset, regenLevel, regenSpend, regenView, remaining,
   rollWeek, setRegen, setUsed, visibleItems, weekStart, weeklyLevel,
   type Char, type ItemDef, type Level, type State,
 } from "./lib/model";
@@ -209,13 +209,17 @@ function Cell({ s, c, def, now, onTap, onSpend }: CellProps) {
     );
   }
 
-  const left = remaining(def, used, now);
+  const weekLeft = Math.max(0, def.cap! - used); // 今週あと何回（週の全体から）
+  const nowLeft = remaining(def, used, now); // 今すぐ使える回数（黒穴は日ごとに増える）
   return (
-    <td className={`cell count ${left === 0 ? "done" : lv}`}>
-      <button onClick={() => onTap(c, def)} disabled={left === 0} aria-label={`${c.name}の${def.short}を1回使う`}>
-        <span className="val">
-          <span className="num">{left === 0 ? "✓" : left}</span>
-          <span className="hint">/{granted(def, now)}</span>
+    <td className={`cell count ${weekLeft === 0 ? "done" : lv}`}>
+      <button onClick={() => onTap(c, def)} disabled={nowLeft === 0} aria-label={`${c.name}の${def.short}を1回使う`}>
+        <span className="stack">
+          <span className="val">
+            <span className="num">{weekLeft === 0 ? "✓" : weekLeft}</span>
+            <span className="hint">/{def.cap}</span>
+          </span>
+          {weekLeft > 0 && nowLeft < weekLeft && <span className="hint now">今{nowLeft}</span>}
         </span>
       </button>
     </td>
