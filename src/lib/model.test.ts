@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  HOUR, ITEM, MIN, dayOfWeek, duration, exportText, granted, importText, initialState, jst, nextDailyReset,
+  HOUR, ITEM, ITEMS, MIN, dayOfWeek, duration, exportText, granted, importText, initialState, jst, nextDailyReset, normalize,
   regenLevel, regenSpend, regenView, remaining, rollWeek, setUsed, visibleItems, weekStart, weeklyLevel,
 } from "./model";
 
@@ -100,6 +100,20 @@ describe("状態", () => {
     const s = initialState(jst(2026, 12, 1));
     expect(visibleItems(s, jst(2026, 12, 7, 5)).some((i) => i.id === "raid-succ")).toBe(false);
     expect(visibleItems(s, jst(2026, 12, 7, 6)).some((i) => i.id === "raid-succ")).toBe(true);
+  });
+  it("ボスごとの記録は、共通のフィールドボス1回にまとまる", () => {
+    const s = initialState(jst(2026, 12, 1));
+    const old = {
+      ...s,
+      hidden: ["boss-crab", "boss-ferry", "boss-klama", "boss-droch"],
+      chars: [{ ...s.chars[0], off: ["boss-crab", "abyss"] }],
+      used: { [s.chars[0].id]: { "boss-ferry": 1, "boss-klama": 1, abyss: 2 } },
+    };
+    const n = normalize(old)!;
+    expect(n.hidden).toEqual(["boss"]);
+    expect(n.chars[0].off).toEqual(["abyss"]);
+    expect(n.used[s.chars[0].id]).toEqual({ abyss: 2, boss: 1 });
+    expect(ITEMS.filter((i) => i.group === "ボス").map((i) => i.id)).toEqual(["boss"]);
   });
   it("書き出して読み込むと同じ（日本語の名前も）", () => {
     const s = initialState(jst(2026, 12, 1));

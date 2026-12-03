@@ -60,10 +60,10 @@ export const ITEMS: ItemDef[] = [
     id: "raid-succ", label: "レイド：ホワイトサキュバス", short: "サキュ", group: "レイド", kind: "check",
     from: jst(2026, 12, 7, 6), note: "12/7 6:00から。報酬はキャラごとに週1回",
   },
-  { id: "boss-crab", label: "フィールドボス：クラブバッハ", short: "クラブ", group: "ボス", kind: "check", note: "討伐報酬は週1回" },
-  { id: "boss-ferry", label: "フィールドボス：フェリー", short: "フェリー", group: "ボス", kind: "check", note: "討伐報酬は週1回" },
-  { id: "boss-klama", label: "フィールドボス：クラマ", short: "クラマ", group: "ボス", kind: "check", note: "討伐報酬は週1回" },
-  { id: "boss-droch", label: "フィールドボス：ドロッホアニム", short: "ドロッホ", group: "ボス", kind: "check", note: "討伐報酬は週1回" },
+  {
+    id: "boss", label: "フィールドボス", short: "ボス", group: "ボス", kind: "check",
+    note: "討伐報酬は全ボス（クラブバッハ・フェリー・クラマ・ドロッホアニム）共通で週1回",
+  },
 ];
 
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i])) as Record<string, ItemDef>;
@@ -237,6 +237,31 @@ export function importText(text: string): State | null {
   }
 }
 
+// 以前はフィールドボスをボスごとに分けていた。共通の1つにまとめる。
+const OLD_BOSSES = ["boss-crab", "boss-ferry", "boss-klama", "boss-droch"];
+
+function mergeBossIds(ids: string[]): string[] {
+  const rest = ids.filter((i) => !OLD_BOSSES.includes(i));
+  const hadAll = OLD_BOSSES.every((b) => ids.includes(b));
+  return hadAll && !rest.includes("boss") ? [...rest, "boss"] : rest;
+}
+
+function mergeBossUsed(used: Record<string, Record<string, number>>): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const [cid, m] of Object.entries(used)) {
+    if (!m || typeof m !== "object") continue;
+    const next: Record<string, number> = {};
+    let boss = m.boss ?? 0;
+    for (const [k, n] of Object.entries(m)) {
+      if (OLD_BOSSES.includes(k)) boss = Math.max(boss, n > 0 ? 1 : 0);
+      else next[k] = n;
+    }
+    if (boss > 0) next.boss = Math.min(1, boss);
+    out[cid] = next;
+  }
+  return out;
+}
+
 /** 保存されていた値を、今の形に合わせる。合わなければ null。 */
 export function normalize(x: unknown): State | null {
   if (!x || typeof x !== "object") return null;
@@ -244,17 +269,17 @@ export function normalize(x: unknown): State | null {
   if (o.v !== 1 || !Array.isArray(o.chars)) return null;
   const chars = o.chars
     .filter((c): c is Char => !!c && typeof c.id === "string" && typeof c.name === "string")
-    .map((c) => ({ id: c.id, name: c.name, off: Array.isArray(c.off) ? c.off.filter((i) => typeof i === "string") : [] }));
+    .map((c) => ({ id: c.id, name: c.name, off: Array.isArray(c.off) ? mergeBossIds(c.off.filter((i) => typeof i === "string")) : [] }));
   const nums = (a: unknown, d: number[]) =>
     Array.isArray(a) && a.every((n) => Number.isInteger(n) && n > 0) && a.length > 0 ? (a as number[]) : d;
   return {
     v: 1,
     chars,
-    hidden: Array.isArray(o.hidden) ? o.hidden.filter((i) => typeof i === "string") : [],
+    hidden: Array.isArray(o.hidden) ? mergeBossIds(o.hidden.filter((i) => typeof i === "string")) : [],
     steps: { coin: nums(o.steps?.coin, [10, 20]), offer: nums(o.steps?.offer, [1]) },
     regen: o.regen && typeof o.regen === "object" ? o.regen : {},
     week: typeof o.week === "number" ? o.week : 0,
-    used: o.used && typeof o.used === "object" ? o.used : {},
+    used: o.used && typeof o.used === "object" ? mergeBossUsed(o.used) : {},
   };
 }
 
